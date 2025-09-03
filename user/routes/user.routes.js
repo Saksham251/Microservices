@@ -7,4 +7,5 @@ router.post("/register",userController.register);
 router.post("/login",userController.login);
 router.get("/logout",userController.logout);
 router.get("/profile",authMiddleware.authUser,userController.profile);
+router.get("/accepted-ride",authMiddleware.authUser,userController.acceptedRide);
 module.exports = router;

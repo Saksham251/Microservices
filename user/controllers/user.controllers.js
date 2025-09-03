@@ -1,6 +1,10 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const {subscribeToQueue} = require("../services/rabbitmq");
+
+const EventEmitter = require('events');
+const rideEventEmitter = new EventEmitter();
 
 const userModel = require("../models/user.model");
 const blackListTokenModel = require("../models/blackListTokenModels");
@@ -112,7 +116,7 @@ module.exports.logout = async (req, res) => {
 
 module.exports.profile = async (req, res) => {
   try {
-    const { password, ...userWithoutPassword } = req.user;
+    const { password:_, ...userWithoutPassword } = req.user.toObject();
     return res.status(200).json({ user: userWithoutPassword });
   } 
   catch (error) {
@@ -123,3 +127,21 @@ module.exports.profile = async (req, res) => {
     });
   }
 };
+
+module.exports.acceptedRide = async (req,res)=>{
+  // Long polling: wait for 'ride-accepted' event
+  rideEventEmitter.once('ride-accepted', (data) => {
+    res.send(data);
+  });
+
+  // Set timeout for long polling (e.g., 30 seconds)
+  req.setTimeout(30000, () => {
+    if (!res.headersSent) {
+      res.status(204).send(); // No Content
+    }
+  });
+};
+
+subscribeToQueue("ride-accepted",async (msg)=>{
+  rideEventEmitter.emit('ride-accepted',msg);
+});
